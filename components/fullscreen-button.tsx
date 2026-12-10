@@ -11,9 +11,19 @@ export function FullscreenButton() {
   useEffect(() => {
     const changed = () => setActive(Boolean(document.fullscreenElement));
     const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setActive(false); };
+    const toggleEvent = () => setActive(prev => {
+      const next = !prev;
+      if (!next && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      return next;
+    });
     document.addEventListener('fullscreenchange', changed);
     document.addEventListener('keydown', escape);
-    return () => { document.removeEventListener('fullscreenchange', changed); document.removeEventListener('keydown', escape); };
+    window.addEventListener('sde2prep:toggle-focus', toggleEvent);
+    return () => {
+      document.removeEventListener('fullscreenchange', changed);
+      document.removeEventListener('keydown', escape);
+      window.removeEventListener('sde2prep:toggle-focus', toggleEvent);
+    };
   }, []);
   async function toggle() {
     if (active) {

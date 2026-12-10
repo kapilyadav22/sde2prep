@@ -11,23 +11,19 @@
     "import": "node scripts/import.mjs",
     "sync": "node scripts/sync.mjs",
     "test": "node --test scripts/*.test.mjs",
-    "postinstall": "node scripts/copy-worker.mjs",
     "rebuild:originals": "node scripts/rebuild-originals.mjs",
     "verify:originals": "python3 scripts/verify-originals.py",
-    "postbuild": "node scripts/finalize-static.mjs && node scripts/build-worker.mjs"
+    "postbuild": "node scripts/finalize-static.mjs"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
-    "dompurify": "^3.4.17",
     "lucide-react": "^0.468.0",
     "mammoth": "^1.11.0",
-    "next": "^16.0.0",
-    "pdfjs-dist": "^6.4.299",
+    "next": "^16.5.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-markdown": "^10.1.0",
-    "remark-gfm": "^4.0.1",
-    "word-extractor": "^1.0.4"
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

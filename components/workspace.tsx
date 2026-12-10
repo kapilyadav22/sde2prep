@@ -2,14 +2,14 @@
 import Link from '@/components/static-link';
 import { usePathname } from 'next/navigation';
 import { createContext, useContext, useState, useEffect, useRef, useCallback, type ReactNode } from 'react';
-import { LayoutDashboard, Braces, Blocks, Network, Cloud, Folder, Bookmark, Search, ArrowUpRight, ArrowRight, ChevronRight, X, FileText, Check, CheckCircle2, Clock3, BookOpen, Menu, Github, ExternalLink, Layers, Sun, Database, GitFork, Leaf, Workflow, FlaskConical } from 'lucide-react';
+import { LayoutDashboard, Braces, Blocks, Network, Cloud, Folder, Bookmark, Search, ArrowUpRight, ArrowRight, ChevronRight, X, FileText, Check, CheckCircle2, Clock3, BookOpen, Menu, Layers, Database, Table2, GitFork, Leaf, Workflow, FlaskConical, Sparkles } from 'lucide-react';
 import type { Category, Note, Source, Problem } from '@/lib/types';
 import { categories } from '@/lib/config';
 import { ThemeToggle } from './theme-toggle';
 import noteAliases from '@/content/note-aliases.json';
 
-const icons = { dsa: Braces, lld: Blocks, hld: Network, aws: Cloud, redis: Database, multithreading: GitFork, springboot: Leaf, kafka: Workflow, testing: FlaskConical, other: Folder };
-const collectionKickers:Record<Category,string>={dsa:"PROBLEM SOLVING",lld:"CODE & CRAFT",hld:"SYSTEM THINKING",aws:"CLOUD ENGINEERING",redis:"DATA & CACHE",multithreading:"JAVA CONCURRENCY",springboot:"JAVA FRAMEWORK",kafka:"EVENT STREAMING",testing:"JAVA TESTING",other:"KEEP EXPLORING"};
+const icons = { dsa: Braces, lld: Blocks, hld: Network, aws: Cloud, redis: Database, sql: Table2, multithreading: GitFork, springboot: Leaf, kafka: Workflow, testing: FlaskConical, java8: Sparkles, other: Folder };
+const collectionKickers:Record<Category,string>={dsa:"PROBLEM SOLVING",lld:"CODE & CRAFT",hld:"SYSTEM THINKING",aws:"CLOUD ENGINEERING",redis:"DATA & CACHE",sql:"DATA & QUERIES",multithreading:"JAVA CONCURRENCY",springboot:"JAVA FRAMEWORK",kafka:"EVENT STREAMING",testing:"JAVA TESTING",java8:"MODERN JAVA",other:"KEEP EXPLORING"};
 type UserData = { saved: string[]; completed: string[]; recent: string[]; solved: string[]; notes: Note[]; sources: Source[] };
 const empty: UserData = { saved: [], completed: [], recent: [], solved: [], notes: [], sources: [] };
 type ContextType = { notes: Note[]; sources: Source[]; problems: Problem[]; user: UserData; ready: boolean; toggle: (key: 'saved' | 'completed' | 'solved', id: string) => void; visit: (id: string) => void; query: string; setQuery: (value: string) => void };
@@ -49,10 +49,6 @@ export function Workspace({ children, initialNotes, initialSources, problems }: 
     }else{crumbs.push({label:'Reading room'});}
   }else if(pathname.startsWith('/reading')){
     crumbs.push({label:'Reading room'});
-  }else if(pathname.startsWith('/handwritten/read')){
-    crumbs.push({label:'Handwritten notes',href:'/handwritten/'},{label:'Reader'});
-  }else if(pathname.startsWith('/handwritten')){
-    crumbs.push({label:'Handwritten notes'});
   }else if(pathname.startsWith('/bookmarks')){
     crumbs.push({label:'Saved notes'});
   }else if(pathname.startsWith('/library')){
@@ -72,7 +68,6 @@ export function Workspace({ children, initialNotes, initialSources, problems }: 
         <Link className={`nav-item ${pathname==='/'?'active':''}`} href="/"><LayoutDashboard size={18}/>Overview</Link>
         <Link className={`nav-item ${pathname.startsWith('/library')?'active':''}`} href="/library/"><BookOpen size={18}/>All notes<span className="nav-count">{notes.length}</span></Link>
         <Link className={`nav-item ${pathname.startsWith('/bookmarks')?'active':''}`} href="/bookmarks/"><Bookmark size={18}/>Saved notes{notes.some(n=>user.saved.includes(n.id))&&<span className="nav-count">{notes.filter(n=>user.saved.includes(n.id)).length}</span>}</Link>
-        <Link className={`nav-item ${pathname.startsWith('/handwritten')?'active':''}`} href="/handwritten/"><FileText size={18}/>Handwritten notes</Link>
         <div className="nav-section">YOUR COLLECTIONS</div>
         {categories.map(c=>{const Icon=icons[c.id];return <Link key={c.id} className={`nav-item ${category?.id===c.id?'active':''}`} href={`/${c.id}/`}><Icon className={`icon-${c.id}`} size={18}/>{c.label}<ChevronRight className="nav-chevron" size={14}/></Link>;})}
       </nav>
@@ -100,10 +95,12 @@ const collectionMeta: Record<Category, { badge: string; tags: string[] }> = {
   dsa: { badge: '25 PROBLEMS', tags: ['Microsoft Focus', 'Dynamic Programming', 'Graphs', 'Trees'] },
   aws: { badge: '29 SERVICES', tags: ['VPC & Security', 'EC2 & S3', 'DynamoDB', 'Microservices'] },
   redis: { badge: '7 CHAPTERS', tags: ['Distributed Locks', 'TTL & Eviction', 'Pub/Sub', 'Clustering'] },
+  sql: { badge: '21 CHAPTERS', tags: ['Joins & Subqueries', 'Window Functions', 'Indexing & CTEs'] },
   multithreading: { badge: '10 CHAPTERS', tags: ['Java Concurrency', 'ThreadPoolExecutor', 'Locks & Sync'] },
   springboot: { badge: '27 CHAPTERS', tags: ['Framework Internals', 'Bean Lifecycle', 'Auto-Configuration'] },
   kafka: { badge: '6 CHAPTERS', tags: ['Event Streaming', 'Partitions', 'Consumer Groups', 'Brokers'] },
   testing: { badge: '4 CHAPTERS', tags: ['JUnit 5 & Mockito', 'Unit Testing', 'Mock Injections'] },
+  java8: { badge: '1 CHAPTER', tags: ['50 Stream Q&A', 'Collectors & Grouping', 'Lambdas'] },
   other: { badge: 'EXPLORE', tags: ['Curated Insights', 'Study Notes'] },
 };
 
@@ -132,16 +129,22 @@ export function Dashboard(){
     }
   }
 
+  const microsoftProblems = problems.filter(p => (p.track || 'microsoft') === 'microsoft');
   const solvedCount = problems.filter(p => user.solved.includes(p.id)).length;
+  const msSolvedCount = microsoftProblems.filter(p => user.solved.includes(p.id)).length;
   const completedCount = notes.filter(n => user.completed.includes(n.id)).length;
   const savedCount = notes.filter(n => user.saved.includes(n.id)).length;
   const solvedPercent = problems.length ? Math.round((solvedCount / problems.length) * 100) : 0;
+  const msSolvedPercent = microsoftProblems.length ? Math.round((msSolvedCount / microsoftProblems.length) * 100) : 0;
+  const hldCount = notes.filter(n => n.category === 'hld').length;
+  const cloudBackendCount = notes.filter(n => ['aws', 'springboot', 'redis', 'sql', 'kafka'].includes(n.category)).length;
+  const testingCount = notes.filter(n => n.category === 'testing').length;
 
   const roadmapMilestones = [
     {
       phase: '01',
       title: 'Data Structures & Algorithms',
-      desc: 'Microsoft interview focus list (DP, Graphs, Trees, Arrays)',
+      desc: 'Microsoft interview focus & Striver A2Z DSA track (Arrays, Graphs, Trees, DP)',
       href: '/dsa/',
       count: `${solvedCount}/${problems.length} solved`,
       done: solvedCount > 0 && solvedCount === problems.length,
@@ -159,7 +162,7 @@ export function Dashboard(){
       title: 'High-Level System Design',
       desc: 'Scalability, Caching, DB Sharding, URL Shortener, and Rate Limiter',
       href: '/hld/',
-      count: '36 chapters',
+      count: `${hldCount} chapters`,
       done: false,
     },
     {
@@ -167,7 +170,7 @@ export function Dashboard(){
       title: 'Enterprise Backend & Cloud',
       desc: 'AWS Cloud architecture, Spring Boot internals, Redis cache & Kafka',
       href: '/aws/',
-      count: '69 chapters',
+      count: `${cloudBackendCount} chapters`,
       done: false,
     },
     {
@@ -175,7 +178,7 @@ export function Dashboard(){
       title: 'Production Testing & Reliability',
       desc: 'JUnit 5 & Mockito best practices, fault tolerance and assertions',
       href: '/testing/',
-      count: '4 chapters',
+      count: `${testingCount} chapters`,
       done: false,
     },
   ];
@@ -192,7 +195,7 @@ export function Dashboard(){
           </div>
           <h2>A little learning. <em>A big leap.</em></h2>
           <p>
-            Your comprehensive engineering interview vault. Master High-Level System Design, Low-Level Architecture, Cloud Engineering, Redis Caching, and Java Concurrency with 159+ chapters and 25 targeted Microsoft DSA practice problems.
+            Your comprehensive engineering interview vault. Master High-Level System Design, Low-Level Architecture, Cloud Engineering, Redis Caching, and Java Concurrency with {notes.length} chapters and {problems.length} DSA practice problems.
           </p>
           <div className="hero-actions">
             <Link className="button hero-button-primary" href={recent[0] ? noteHref(recent[0]) : '/hld/'}>
@@ -201,17 +204,17 @@ export function Dashboard(){
             </Link>
             <Link className="button hero-button-secondary" href="/dsa/">
               <Braces size={16} />
-              <span>Microsoft DSA Track</span>
+              <span>DSA Practice Track</span>
             </Link>
             <Link className="button hero-button-ghost" href="/library/">
               <BookOpen size={16} />
-              <span>All 159+ Notes</span>
+              <span>All {notes.length} Notes</span>
             </Link>
           </div>
           <div className="hero-badges">
-            <span className="hero-pill"><Check size={13} /> 159 In-depth chapters</span>
+            <span className="hero-pill"><Check size={13} /> {notes.length} In-depth chapters</span>
             <span className="hero-pill"><Check size={13} /> 161 LLD implementations</span>
-            <span className="hero-pill"><Check size={13} /> 25 Microsoft DSA problems</span>
+            <span className="hero-pill"><Check size={13} /> {problems.length} DSA problems</span>
           </div>
         </div>
         <ArchitectureArt />
@@ -222,7 +225,7 @@ export function Dashboard(){
         <Link href="/library/" className="stat-card">
           <div className="stat-card-header">
             <span className="stat-icon-wrap icon-green"><BookOpen size={20} /></span>
-            <span className="stat-badge">9 DOMAINS</span>
+            <span className="stat-badge">{categories.length - 1} DOMAINS</span>
           </div>
           <div className="stat-card-body">
             <strong>{notes.length}</strong>
@@ -241,7 +244,7 @@ export function Dashboard(){
           </div>
           <div className="stat-card-body">
             <strong>{solvedCount} <span className="stat-total">/ {problems.length}</span></strong>
-            <span>Microsoft DSA solved</span>
+            <span>DSA problems solved</span>
           </div>
           <div className="stat-progress-bar">
             <span style={{ width: `${solvedPercent}%` }} />
@@ -287,14 +290,14 @@ export function Dashboard(){
         <div className="ms-content">
           <span className="eyebrow"><span className="little-dot" />TARGET COMPANY FOCUS</span>
           <h2>Microsoft Interview Focus · DSA Practice Track</h2>
-          <p>25 curated interview problems spanning Dynamic Programming, Graphs, Trees, Arrays, and Strings with direct LeetCode integration.</p>
+          <p>{microsoftProblems.length} curated interview problems spanning Dynamic Programming, Graphs, Trees, Arrays, and Strings with direct LeetCode integration.</p>
         </div>
         <div className="ms-meta">
           <div className="practice-progress">
-            <strong>{solvedCount}<span> / {problems.length}</span></strong>
-            <small>solved ({solvedPercent}%)</small>
+            <strong>{msSolvedCount}<span> / {microsoftProblems.length}</span></strong>
+            <small>solved ({msSolvedPercent}%)</small>
             <div className="progress-track">
-              <span style={{ width: `${solvedPercent}%` }} />
+              <span style={{ width: `${msSolvedPercent}%` }} />
             </div>
           </div>
           <Link href="/dsa/" className="button primary">
@@ -308,7 +311,7 @@ export function Dashboard(){
         <div className="section-heading">
           <div>
             <h2>Engineering Collections</h2>
-            <p>10 specialized curriculum tracks curated for senior engineering roles</p>
+            <p>{categories.length} specialized curriculum tracks curated for senior engineering roles</p>
           </div>
           <Link href="/library/" className="text-link">
             All notes <ArrowUpRight size={15} />
@@ -318,13 +321,19 @@ export function Dashboard(){
           {categories.map(c => {
             const count = notes.filter(n => n.category === c.id).length;
             const meta = collectionMeta[c.id] || { badge: `${count} NOTES`, tags: ['Study Notes'] };
+            const badge =
+              c.id === 'dsa' ? `${problems.length} PROBLEMS` :
+              c.id === 'lld' ? '161 FILES' :
+              c.id === 'aws' ? `${count} SERVICES` :
+              c.id === 'other' ? (count ? `${count} NOTES` : 'EXPLORE') :
+              `${count} ${count === 1 ? 'CHAPTER' : 'CHAPTERS'}`;
             return (
               <Link key={c.id} className={`collection-card ${c.id}`} href={`/${c.id}/`}>
                 <div className="collection-card-top">
                   <span className="collection-icon">
                     <CategoryIcon id={c.id} size={22} />
                   </span>
-                  <span className="collection-badge">{c.id === 'dsa' ? `${problems.length} PROBLEMS` : meta.badge}</span>
+                  <span className="collection-badge">{badge}</span>
                   <ArrowUpRight className="collection-arrow" size={18} />
                 </div>
                 <h3>{c.label}</h3>
@@ -337,22 +346,6 @@ export function Dashboard(){
               </Link>
             );
           })}
-          <Link className="collection-card handwritten" href="/handwritten/">
-            <div className="collection-card-top">
-              <span className="collection-icon">
-                <FileText size={22} />
-              </span>
-              <span className="collection-badge">LIVE FOLDER</span>
-              <ArrowUpRight className="collection-arrow" size={18} />
-            </div>
-            <h3>Handwritten</h3>
-            <p>Original sketches, PDFs, architectural drawings, and reading room.</p>
-            <div className="collection-tags">
-              <span className="collection-tag">PDF Viewer</span>
-              <span className="collection-tag">Original Diagrams</span>
-              <span className="collection-tag">Study Sketches</span>
-            </div>
-          </Link>
         </div>
       </section>
 
@@ -443,25 +436,154 @@ export function Dashboard(){
 }
 
 export function LibraryView({category,saved=false}:{category?:Category;saved?:boolean}){
-  const {notes,user,sources,problems}=useWorkspace();const [filter,setFilter]=useState('all');const [search,setSearch]=useState('');const [sort,setSort]=useState('default');const [limit,setLimit]=useState(18);const config=categories.find(c=>c.id===category);
-  let filtered=notes.filter(n=>(!category||n.category===category)&&(!saved||user.saved.includes(n.id))&&(filter==='all'||filter==='complete'?filter!=='complete'||user.completed.includes(n.id):n.category===filter)&&(n.title+' '+n.description).toLowerCase().includes(search.toLowerCase()));
-  if(sort==='title')filtered=[...filtered].sort((a,b)=>a.title.localeCompare(b.title));if(sort==='short')filtered=[...filtered].sort((a,b)=>a.minutes-b.minutes);if(sort==='updated')filtered=[...filtered].sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
-  const missing=sources.find(s=>s.category===category&&s.status==='Needs import');
-  return <><div className="page-heading"><div><div className="eyebrow">{saved?'KEEP THE GOOD ONES CLOSE':'YOUR KNOWLEDGE LIBRARY'}</div><h1>{saved?'Saved for a second look.':config?.name||'Every note. One workspace.'}</h1><p>{saved?'The ideas you want to come back to.':config?.description||'Small discoveries, big ideas, and everything in between.'}</p></div></div>
+  const {notes,user}=useWorkspace();
+  const [filter,setFilter]=useState('all');
+  const [search,setSearch]=useState('');
+  const [sort,setSort]=useState('default');
+  const [limit,setLimit]=useState(18);
+  const config=categories.find(c=>c.id===category);
+  const hasConceptCodingCredit=!saved&&(category==='springboot'||category==='testing');
 
-  <div className="library-toolbar"><div className="filter-tabs"><button onClick={()=>{setFilter('all');setLimit(18);}} className={filter==='all'?'selected':''}>{category?'All notes':'All collections'}<span>{notes.filter(n=>(!category||n.category===category)&&(!saved||user.saved.includes(n.id))).length}</span></button>{!category&&categories.filter(c=>c.id!=='dsa').map(c=><button key={c.id} className={filter===c.id?'selected':''} onClick={()=>{setFilter(c.id);setLimit(18);}}>{c.label}</button>)}<button className={filter==='complete'?'selected':''} onClick={()=>setFilter('complete')}>Completed</button></div><div className="library-tools"><div className="inline-search"><Search size={15}/><input aria-label="Filter notes" placeholder="Find a note…" value={search} onChange={e=>{setSearch(e.target.value);setLimit(18);}}/></div><select aria-label="Sort notes" value={sort} onChange={e=>setSort(e.target.value)}><option value="default">Source order</option><option value="updated">Recently updated</option><option value="title">Title A–Z</option><option value="short">Shortest read</option></select></div></div>
-  {filtered.length?<><div className="note-grid">{filtered.slice(0,limit).map(n=><NoteCard key={n.id} note={n}/>)}</div>{filtered.length>limit&&<div className="load-more"><button className="button" onClick={()=>setLimit(l=>l+18)}>Show more notes<span>{filtered.length-limit} remaining</span></button></div>}</>:<div className="empty-state"><span><BookOpen size={33}/></span><h2>{search?'No notes found.':saved?'Your next great find belongs here.':'Room for something new.'}</h2><p>{search?'Try a different search or collection.':saved?'Tap the bookmark on any note to save it for later.':'New notes will appear here when this collection is updated.'}</p>{saved?<Link className="button primary" href="/library/">Explore notes<ArrowRight size={15}/></Link>:<Link className="button primary" href="/library/">Explore notes<ArrowRight size={15}/></Link>}</div>}
+  let filtered=notes.filter(n=>(!category||n.category===category)&&(!saved||user.saved.includes(n.id))&&(filter==='all'||filter==='complete'?filter!=='complete'||user.completed.includes(n.id):n.category===filter)&&(n.title+' '+n.description).toLowerCase().includes(search.toLowerCase()));
+  if(sort==='title')filtered=[...filtered].sort((a,b)=>a.title.localeCompare(b.title));
+  if(sort==='short')filtered=[...filtered].sort((a,b)=>a.minutes-b.minutes);
+  if(sort==='updated')filtered=[...filtered].sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
+
+  return <>
+    <div className="page-heading"><div><div className="eyebrow">{saved?'KEEP THE GOOD ONES CLOSE':'YOUR KNOWLEDGE LIBRARY'}</div><h1>{saved?'Saved for a second look.':config?.name||'Every note. One workspace.'}</h1><p>{saved?'The ideas you want to come back to.':config?.description||'Small discoveries, big ideas, and everything in between.'}</p>{hasConceptCodingCredit&&<p className="collection-credit">Referenced by <strong>Concept and Coding</strong></p>}</div></div>
+
+    <div className="library-toolbar">
+      <div className="filter-tabs">
+        <button onClick={()=>{setFilter('all');setLimit(18);}} className={filter==='all'?'selected':''}>{category?'All notes':'All collections'}<span>{notes.filter(n=>(!category||n.category===category)&&(!saved||user.saved.includes(n.id))).length}</span></button>
+        {!category&&categories.filter(c=>c.id!=='dsa').map(c=><button key={c.id} className={filter===c.id?'selected':''} onClick={()=>{setFilter(c.id);setLimit(18);}}>{c.label}</button>)}
+        <button className={filter==='complete'?'selected':''} onClick={()=>setFilter('complete')}>Completed</button>
+      </div>
+      <div className="library-tools">
+        <div className="inline-search"><Search size={15}/><input aria-label="Filter notes" placeholder="Find a note…" value={search} onChange={e=>{setSearch(e.target.value);setLimit(18);}}/></div>
+        <select aria-label="Sort notes" value={sort} onChange={e=>setSort(e.target.value)}><option value="default">Source order</option><option value="updated">Recently updated</option><option value="title">Title A–Z</option><option value="short">Shortest read</option></select>
+      </div>
+    </div>
+    {filtered.length?<><div className="note-grid">{filtered.slice(0,limit).map(n=><NoteCard key={n.id} note={n}/>)}</div>{filtered.length>limit&&<div className="load-more"><button className="button" onClick={()=>setLimit(l=>l+18)}>Show more notes<span>{filtered.length-limit} remaining</span></button></div>}</>:<div className="empty-state"><span><BookOpen size={33}/></span><h2>{search?'No notes found.':saved?'Your next great find belongs here.':'Room for something new.'}</h2><p>{search?'Try a different search or collection.':saved?'Tap the bookmark on any note to save it for later.':'New notes will appear here when this collection is updated.'}</p><Link className="button primary" href="/library/">Explore notes<ArrowRight size={15}/></Link></div>}
   </>;
 }
 
 export function DSAView(){
   const {problems}=useWorkspace();
-  return <><div className="page-heading"><div><div className="eyebrow">PROBLEM SOLVING</div><h1>Data structures &amp; algorithms</h1><p>Microsoft interview problems with direct LeetCode links.</p></div></div><MicrosoftPractice problems={problems}/></>;
+  return <><div className="page-heading"><div><div className="eyebrow">PROBLEM SOLVING</div><h1>Data structures &amp; algorithms</h1><p>Switch between the Microsoft focus sheet and Striver&apos;s A2Z DSA sheet with LeetCode and TakeUforward links.</p></div></div><DSAPractice problems={problems}/></>;
 }
 
-function MicrosoftPractice({problems}:{problems:Problem[]}){
-  const {user,toggle}=useWorkspace();const [topic,setTopic]=useState('All topics');const [search,setSearch]=useState('');const [unsolved,setUnsolved]=useState(false);
-  const topics=[...new Set(problems.map(p=>p.topic))];const solved=problems.filter(p=>user.solved.includes(p.id)).length;
-  const filtered=problems.filter(p=>(topic==='All topics'||p.topic===topic)&&p.title.toLowerCase().includes(search.toLowerCase())&&(!unsolved||!user.solved.includes(p.id)));
-  return <section className="practice-panel" id="microsoft"><div className="practice-header"><div className="ms-logo"><i/><i/><i/><i/></div><div><span className="eyebrow">COMPANY FOCUS</span><h2>Microsoft DSA collection</h2><p>Track your progress across the Microsoft problem list.</p></div><div className="practice-progress"><strong>{solved}<span> / {problems.length}</span></strong><small>problems solved</small><div className="progress-track"><span style={{width:`${problems.length?solved/problems.length*100:0}%`}}/></div></div></div><div className="practice-tools"><div className="inline-search"><Search size={16}/><input aria-label="Search Microsoft problems" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search problems…"/></div><select value={topic} onChange={e=>setTopic(e.target.value)} aria-label="Filter problem topic"><option>All topics</option>{topics.map(t=><option key={t}>{t}</option>)}</select><label className="checkbox-label"><input type="checkbox" checked={unsolved} onChange={e=>setUnsolved(e.target.checked)}/>Unsolved only</label></div><div className="problem-table-wrap"><table className="problem-table"><thead><tr><th scope="col">DONE</th><th scope="col">PROBLEM</th><th scope="col">TOPIC</th><th scope="col">PRACTICE</th></tr></thead><tbody>{filtered.map((p,i)=><tr key={p.id} className={user.solved.includes(p.id)?'solved':''}><td><input type="checkbox" aria-label={`Mark ${p.title} as solved`} checked={user.solved.includes(p.id)} onChange={()=>toggle('solved',p.id)}/></td><td><span className="problem-index">{String(i+1).padStart(2,'0')}</span><a className="problem-title-link" href={p.url} target="_blank" rel="noreferrer">{p.title}</a>{p.premium&&<span className="premium-label">Premium</span>}</td><td><span className="topic-pill">{p.topic}</span></td><td><a href={p.url} target="_blank" rel="noreferrer" title={p.leetcodeTitle||p.title} aria-label={`Practice ${p.title} on LeetCode`}>LeetCode<ArrowUpRight size={14}/></a></td></tr>)}</tbody></table>{!filtered.length&&<p className="no-problems">No problems match these filters.</p>}</div><div className="practice-source"><span>Completion is saved in this browser</span></div></section>;
+function DSAPractice({problems}:{problems:Problem[]}){
+  const {user,toggle}=useWorkspace();
+  const [tab,setTab]=useState<'microsoft'|'atoz'>('microsoft');
+  const [topic,setTopic]=useState('All topics');
+  const [difficulty,setDifficulty]=useState('All levels');
+  const [search,setSearch]=useState('');
+  const [unsolved,setUnsolved]=useState(false);
+
+  useEffect(()=>{
+    try{
+      const t=new URLSearchParams(window.location.search).get('tab');
+      if(t==='atoz'||t==='microsoft')setTab(t);
+    }catch{}
+  },[]);
+
+  const msProblems=problems.filter(p=>(p.track||'microsoft')==='microsoft');
+  const atozProblems=problems.filter(p=>p.track==='atoz');
+  const activeProblems=tab==='atoz'?atozProblems:msProblems;
+
+  const switchTab=(nextTab:'microsoft'|'atoz')=>{
+    setTab(nextTab);
+    setTopic('All topics');
+    setDifficulty('All levels');
+    setSearch('');
+  };
+
+  const topics=[...new Set(activeProblems.map(p=>p.topic))];
+  const difficulties=[...new Set(activeProblems.map(p=>p.difficulty).filter(Boolean))] as string[];
+  const solved=activeProblems.filter(p=>user.solved.includes(p.id)).length;
+  const filtered=activeProblems.filter(p=>
+    (topic==='All topics'||p.topic===topic)&&
+    (difficulty==='All levels'||p.difficulty===difficulty)&&
+    (p.title+' '+(p.subtopic||'')).toLowerCase().includes(search.toLowerCase())&&
+    (!unsolved||!user.solved.includes(p.id))
+  );
+
+  return <>
+    <div className="dsa-tabs" role="tablist" aria-label="DSA problem sheets">
+      <button type="button" role="tab" aria-selected={tab==='microsoft'} className={`dsa-tab ${tab==='microsoft'?'selected':''}`} onClick={()=>switchTab('microsoft')}>
+        Microsoft <span>{msProblems.length}</span>
+      </button>
+      <button type="button" role="tab" aria-selected={tab==='atoz'} className={`dsa-tab ${tab==='atoz'?'selected':''}`} onClick={()=>switchTab('atoz')}>
+        A2Z <span>{atozProblems.length}</span>
+      </button>
+    </div>
+
+    <section className="practice-panel" id={tab} role="tabpanel">
+      <div className="practice-header">
+        {tab==='microsoft'
+          ? <div className="ms-logo" aria-hidden="true"><i/><i/><i/><i/></div>
+          : <div className="atoz-badge" aria-hidden="true">A2Z</div>}
+        <div>
+          <span className="eyebrow">{tab==='microsoft'?'COMPANY FOCUS':'STRIVER DSA SHEET'}</span>
+          <h2>{tab==='microsoft'?'Microsoft DSA collection':'Striver\u2019s A2Z DSA sheet'}</h2>
+          <p>{tab==='microsoft'?'Track your progress across the Microsoft interview problem list.':'Core DSA topics from Arrays to Dynamic Programming and Maths (excluding beginner basics & sorting).'}</p>
+        </div>
+        <div className="practice-progress">
+          <strong>{solved}<span> / {activeProblems.length}</span></strong>
+          <small>problems solved</small>
+          <div className="progress-track"><span style={{width:`${activeProblems.length?solved/activeProblems.length*100:0}%`}}/></div>
+        </div>
+      </div>
+
+      <div className="practice-tools">
+        <div className="inline-search"><Search size={16}/><input aria-label={`Search ${tab==='microsoft'?'Microsoft':'A2Z'} problems`} value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search problems…"/></div>
+        <select value={topic} onChange={e=>setTopic(e.target.value)} aria-label="Filter problem topic"><option>All topics</option>{topics.map(t=><option key={t}>{t}</option>)}</select>
+        {difficulties.length>0&&<select value={difficulty} onChange={e=>setDifficulty(e.target.value)} aria-label="Filter difficulty"><option>All levels</option>{difficulties.map(d=><option key={d} value={d}>{d[0].toUpperCase()+d.slice(1)}</option>)}</select>}
+        <label className="checkbox-label"><input type="checkbox" checked={unsolved} onChange={e=>setUnsolved(e.target.checked)}/>Unsolved only</label>
+      </div>
+
+      <div className="problem-table-wrap">
+        <table className="problem-table">
+          <thead>
+            <tr>
+              <th scope="col">DONE</th>
+              <th scope="col">PROBLEM</th>
+              <th scope="col">TOPIC</th>
+              <th scope="col">LEETCODE</th>
+              <th scope="col">TAKEUFORWARD</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((p,i)=>{
+              const primaryUrl=p.url||p.tufUrl;
+              return <tr key={p.id} className={user.solved.includes(p.id)?'solved':''}>
+                <td><input type="checkbox" aria-label={`Mark ${p.title} as solved`} checked={user.solved.includes(p.id)} onChange={()=>toggle('solved',p.id)}/></td>
+                <td>
+                  <span className="problem-index">{String(i+1).padStart(2,'0')}</span>
+                  {primaryUrl
+                    ? <a className="problem-title-link" href={primaryUrl} target="_blank" rel="noreferrer">{p.title}</a>
+                    : <span>{p.title}</span>}
+                  {p.difficulty&&<span className={`diff-pill diff-${p.difficulty}`}>{p.difficulty}</span>}
+                  {p.premium&&<span className="premium-label">Premium</span>}
+                </td>
+                <td><span className="topic-pill" title={p.subtopic||p.topic}>{p.topic}</span></td>
+                <td>
+                  {p.url
+                    ? <a className="platform-link leetcode" href={p.url} target="_blank" rel="noreferrer" title={p.leetcodeTitle||p.title} aria-label={`Practice ${p.title} on LeetCode`}>LeetCode<ArrowUpRight size={14}/></a>
+                    : <span className="link-empty">—</span>}
+                </td>
+                <td>
+                  {p.tufUrl
+                    ? <a className="platform-link tuf" href={p.tufUrl} target="_blank" rel="noreferrer" aria-label={`Practice ${p.title} on TakeUforward`}>TakeUforward<ArrowUpRight size={14}/></a>
+                    : <span className="link-empty">—</span>}
+                </td>
+              </tr>;
+            })}
+          </tbody>
+        </table>
+        {!filtered.length&&<p className="no-problems">No problems match these filters.</p>}
+      </div>
+      <div className="practice-source"><span>Completion is saved in this browser · Showing {filtered.length} of {activeProblems.length} problems</span></div>
+    </section>
+  </>;
 }

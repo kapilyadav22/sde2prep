@@ -87,7 +87,7 @@ function sheetContent(text, source) {
   const firstRows = rows.slice(1).filter(r=>r[titleIndex]?.trim() && primaryTopics.has(r[topicIndex]?.trim()));
   const problems=firstRows.map(r=>{
     const title=r[titleIndex].trim(); const url=r.find(c=>/^https:\/\/leetcode.com\/problems\//.test(c.trim()));
-    return {id:slug(title),title,topic:r[topicIndex]?.trim() || 'Practice', ...(url?{url:url.trim()}:{} )};
+    return {id:slug(title),title,topic:r[topicIndex]?.trim() || 'Practice',track:'microsoft',...(url?{url:url.trim()}:{} )};
   }).filter((p,i,all)=>all.findIndex(q=>q.id===p.id)===i);
   const table = '# Microsoft interview preparation\n\nImported from your Microsoft DSA sheet. Track your own completion in the practice list.\n\n| Topic | Problem | Source status | Notes |\n| --- | --- | --- | --- |\n'+firstRows.map(r=>[r[topicIndex],r[titleIndex],r[statusIndex],r[statusIndex+1]].map(v=>(v||'').replace(/\|/g,'/').replace(/\n/g,' ')).join(' | ')).map(x=>'| '+x+' |').join('\n');
   // Preserve all remaining rows, including your revision priorities and code notes.
@@ -201,7 +201,7 @@ for(const configured of config.filter(s=>!selected || s.id===selected)){
           text=await fs.readFile(path.join(contentDir,source.file),'utf8');
         }
       }
-      if(source.type==='Google Sheets') {const parsed=sheetContent(text,source);notes=parsed.notes;library.problems=parsed.problems;}
+      if(source.type==='Google Sheets') {const parsed=sheetContent(text,source);notes=parsed.notes;const atoz=library.problems?.filter(p=>p.track==='atoz')||[];library.problems=[...parsed.problems,...atoz];}
       else notes=documentNotes(text,source);
     }
     library=replaceSource(library,source,notes);
@@ -211,6 +211,12 @@ for(const configured of config.filter(s=>!selected || s.id===selected)){
     if(!library.sources.some(s=>s.id===source.id))library.sources.push({...source,status:'Needs import'});
   }
 }
+try {
+  const atoz = JSON.parse(await fs.readFile(path.join(contentDir, 'raw', 'atoz-dsa.json'), 'utf8'));
+  const microsoft = (library.problems || []).filter(p => p.track !== 'atoz');
+  library.problems = [...microsoft, ...atoz];
+  console.log(`Striver A2Z DSA: ${atoz.length} problems included.`);
+} catch {}
 library=await linkLibrary(library);
 await fs.writeFile(path.join(contentDir,'library.tmp.json'),JSON.stringify(library,null,2));
 await fs.rename(path.join(contentDir,'library.tmp.json'),path.join(contentDir,'library.json'));

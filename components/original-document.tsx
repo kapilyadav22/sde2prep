@@ -23,11 +23,21 @@ function paragraph(b:NativeBlock,tab:NativeTab,headingLevel?:number,suppressHead
   const textRuns=p.elements?.filter(e=>e.textRun?.content.trim())||[];const codeLine=!p.bullet&&textRuns.length>0&&textRuns.every(e=>!e.textRun?.textStyle?.bold&&/mono|courier|consolas/i.test(e.textRun?.textStyle?.weightedFontFamily?.fontFamily||''));
   return <p className={isEmptyNativeParagraph(b)?'original-empty':hasImage?'original-image-paragraph':codeLine?'original-code-line':undefined}>{content}</p>;
 }
-function blocks(content:NativeBlock[],tab:NativeTab,codeSections=false,presentation?:Presentation):ReactNode[]{const result:ReactNode[]=[];for(let i=0;i<content.length;i++){
+function detectCodeLanguage(code:string,fallback='Java'){
+  const s=code.trim();
+  if(/^#!\/bin\/(?:ba)?sh|\b(?:mvn|gradle|kubectl|docker|curl|systemctl|dnf|apt)\b/.test(s))return 'Shell';
+  if(/^<[a-zA-Z][\w:-]*>/.test(s)&&/<\/[a-zA-Z][\w:-]*>/.test(s))return 'XML';
+  if(/^HTTP\/\d\.\d\s+\d{3}/.test(s))return 'HTTP';
+  if(/^\{[\s\S]*"[\w-]+"\s*:/.test(s))return 'JSON';
+  if(/^(?:spring|server|logging|management|hibernate)\.[a-z0-9_.-]+\s*=/.test(s))return 'Properties';
+  if(/^(?:SELECT|INSERT\s+INTO|UPDATE\s+\w+|DELETE\s+FROM|CREATE\s+(?:TABLE|VIEW|INDEX|DATABASE)|ALTER\s+TABLE|WITH\s+\w+\s+AS|EXPLAIN\s+|DROP\s+|DELIMITER\s+)/im.test(s))return 'SQL';
+  return fallback;
+}
+function blocks(content:NativeBlock[],tab:NativeTab,codeSections=false,presentation?:Presentation,strictCode=false,defaultLanguage='Java',sqlCode=false):ReactNode[]{const result:ReactNode[]=[];for(let i=0;i<content.length;i++){
   const b=content[i];
   if(presentation?.hidden.has(b)){result.push(<div key={`duplicate-${b.startIndex}`}><span id={headingId(b.startIndex||0,tab.tabId)} className="original-anchor" aria-hidden="true"/><div hidden className="original-duplicate" data-original-duplicate={b.startIndex}>{paragraph(b,tab,undefined,true)}</div></div>);continue;}
-  const code=codeSections?nativeCodeGroup(content,i):null;
-  if(code){result.push(<div className="original-code-section" key={`code-${b.startIndex}`} data-native-code-start={b.startIndex} data-native-code-end={content[code.end-1].startIndex}><CodeBlock code={code.code} language="Java"/></div>);i=code.end-1;continue;}
+  const code=codeSections&&!presentation?.headings.has(b)?nativeCodeGroup(content,i,{strict:strictCode,sql:sqlCode}):null;
+  if(code){const normalized=code.code.replace(/\u000b/g,'\n');result.push(<div className="original-code-section" key={`code-${b.startIndex}`} data-native-code-start={b.startIndex} data-native-code-end={content[code.end-1].startIndex}><CodeBlock code={normalized} language={detectCodeLanguage(normalized,defaultLanguage)}/></div>);i=code.end-1;continue;}
   if(b.paragraph?.bullet){const id=b.paragraph.bullet.listId;const items:NativeBlock[]=[];while(i<content.length&&content[i].paragraph?.bullet?.listId===id)items.push(content[i++]);i--;
     const list=tab.lists?.[id||'']?.listProperties?.nestingLevels;
     const container=(depth:number,nodes:ReactNode[],key?:string)=>{const spec=list?.[depth];const glyph=spec?.glyphType;const ordered=!!glyph&&glyph!=='GLYPH_TYPE_UNSPECIFIED';const types:Record<string,CSSProperties['listStyleType']>={DECIMAL:'decimal',ZERO_DECIMAL:'decimal-leading-zero',ALPHA:'lower-alpha',UPPER_ALPHA:'upper-alpha',ROMAN:'lower-roman',UPPER_ROMAN:'upper-roman'};return ordered?<ol key={key} start={spec?.startNumber||1} style={{listStyleType:types[glyph!]||'decimal'}}>{nodes}</ol>:<ul key={key}>{nodes}</ul>;};
@@ -36,4 +46,4 @@ function blocks(content:NativeBlock[],tab:NativeTab,codeSections=false,presentat
   if(b.paragraph)result.push(<div className="original-block" key={`p-${b.startIndex}`}>{paragraph(b,tab,presentation?.headings.get(b))}</div>);
   else if(b.table)result.push(<div key={`table-${b.startIndex}`} className="original-table-scroll"><table className="original-table"><tbody>{b.table.tableRows.map((row,r)=><tr key={r}>{row.tableCells.map((cell,c)=>{const status=tab.tabId===HLD_ROADMAP_TAB_ID?roadmapStatusCell(b.table,r,c):null;const source=blocks(cell.content||[],tab);return <td key={c} rowSpan={cell.tableCellStyle?.rowSpan||1} colSpan={cell.tableCellStyle?.columnSpan||1} style={{backgroundColor:color(cell.tableCellStyle?.backgroundColor)}}>{status?<><div hidden>{source}</div><RoadmapStatus problemKey={status.key} title={status.title} initialStatus={status.status}/></>:source}</td>;})}</tr>)}</tbody></table></div>);
 }return result;}
-export function OriginalDocument({tab,codeSections=false,presentation=nativePresentation(tab)}:{tab:NativeTab;codeSections?:boolean;presentation?:Presentation}){return <div className="original-document" data-original-tab={tab.tabId}>{blocks(tab.body?.content||[],tab,codeSections,presentation)}</div>;}
+export function OriginalDocument({tab,codeSections=false,strictCode=false,defaultLanguage='Java',sqlCode=false,presentation=nativePresentation(tab)}:{tab:NativeTab;codeSections?:boolean;strictCode?:boolean;defaultLanguage?:string;sqlCode?:boolean;presentation?:Presentation}){return <div className="original-document" data-original-tab={tab.tabId}>{blocks(tab.body?.content||[],tab,codeSections,presentation,strictCode,defaultLanguage,sqlCode)}</div>;}

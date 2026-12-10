@@ -77,5 +77,23 @@
     "type": "Google Docs",
     "url": "https://docs.google.com/document/d/1zYI8yvl2Q7G7J2bE2_eDuI6Uz5Xe3hTMegxnYtRGr08/edit",
     "nativeSnapshot": "raw/testing-native.json"
+  },
+  {
+    "id": "sql-notes",
+    "title": "MySQL & SQL",
+    "label": "SQL",
+    "category": "sql",
+    "type": "Google Docs",
+    "url": "https://docs.google.com/document/d/1JUMn2ThPiDpxsGdXpO-Y-_qdu9NJ0WwTF0-2EtRtmnU/edit",
+    "nativeSnapshot": "raw/sql-native.json"
+  },
+  {
+    "id": "java8-notes",
+    "title": "Java 8",
+    "label": "Java 8",
+    "category": "java8",
+    "type": "Google Docs",
+    "url": "https://docs.google.com/document/d/1RrHN45IQHPNLDHYiaandyHx_A66MAkRebx2J6Dz5i_c/edit",
+    "nativeSnapshot": "raw/java8-native.json"
   }
 ]

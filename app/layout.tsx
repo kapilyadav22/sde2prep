@@ -8,7 +8,7 @@ import './workspace-theme.css';
 export const metadata: Metadata = {
   metadataBase: new URL(origin),
   title: { default: 'sde2prep — Interview preparation', template: '%s | sde2prep' },
-  description: 'A personal SDE 2 interview preparation library. Explore DSA, LLD, HLD, AWS, Redis, Java multithreading, Spring Boot, Kafka, JUnit and Mockito notes.',
+  description: 'A personal SDE 2 interview preparation library. Explore DSA, LLD, HLD, Spring Boot, Java multithreading, Java 8 Streams, Kafka, Redis, SQL, JUnit, Mockito, and AWS notes.',
   applicationName: 'sde2prep', authors: [{name:'Kapil Yadav'}], icons:{icon:'/icon.svg'},
   openGraph: {type:'website',locale:'en_US',siteName:'sde2prep',title:'sde2prep — Your interview workspace',description:'Your knowledge, connected. Engineering interview notes, original diagrams, structured code, and focused practice in one workspace.',images:[{url:'/opengraph.png',width:1200,height:630}]},
   twitter: {card:'summary_large_image'},
